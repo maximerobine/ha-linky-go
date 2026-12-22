@@ -1,0 +1,11 @@
+services:
+  ha-linky:
+    build: . # only used if the image cannot be pulled
+    image: ghcr.io/maximerobine/ha-linky-go:latest
+    restart: unless-stopped
+    environment:
+      WS_URL: ws://<ha-ip>:8123/api/websocket
+      SUPERVISOR_TOKEN: ${HA_TOKEN:?set it in .env}
+    volumes:
+      - ./options.json:/data/options.json:ro
+      # - ./csv:/config:ro
