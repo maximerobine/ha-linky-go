@@ -32,6 +32,25 @@ jobs:
       - name: Check that the tag matches the version of the program
         if: startsWith(github.ref, 'refs/tags/')
         run: grep -qF "\"${GITHUB_REF_NAME#v}\"" linky.go
+      - name: Check that this version is not already published
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          IMAGE: ${{ github.repository }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          token=$(curl -sSf -u "$REGISTRY_USER:$REGISTRY_PASSWORD" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$IMAGE:pull,push" | jq -r .token)
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --head \
+            -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json' \
+            "https://ghcr.io/v2/$IMAGE/manifests/$version")
+          case "$status" in
+            404) echo "$version is not published yet" ;;
+            200) echo "::error::$IMAGE:$version is already published, release a new version instead"; exit 1 ;;
+            *) echo "::error::Cannot check $IMAGE:$version, the registry answered $status"; exit 1 ;;
+          esac
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: startsWith(github.ref, 'refs/tags/')
