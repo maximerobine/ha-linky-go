@@ -20,6 +20,8 @@ const (
 	version = "0.1.0"
 
 	consoAPI = "https://conso.boris.sh"
+	// Conso API asks for a way to identify and contact the developers.
+	userAgent = "github.com/maximerobine/ha-linky-go/" + version
 
 	loadCurveDays = 7   // the load curve is only available for a week at a time
 	dailyDays     = 179 // two requests of daily data complete the year
@@ -161,7 +163,7 @@ func (c *LinkyClient) fetch(ctx context.Context, endpoint string, from, to time.
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "ha-linky-go/"+version)
+	req.Header.Set("User-Agent", userAgent)
 
 	res, err := c.http.Do(req)
 	if err != nil {

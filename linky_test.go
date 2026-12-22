@@ -30,7 +30,7 @@ func newFakeConsoAPI(t *testing.T, answer func(endpoint, start, end string) (int
 	api.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if r.Header.Get("Authorization") != "Bearer "+testToken || q.Get("pointId") != testPRM ||
-			!strings.HasPrefix(r.UserAgent(), "ha-linky-go/") {
+			!strings.HasPrefix(r.UserAgent(), "github.com/maximerobine/ha-linky-go/") {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
