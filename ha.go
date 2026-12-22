@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strconv"
 	"time"
@@ -47,13 +48,13 @@ func connectHA(ctx context.Context, url, token string) (*HAClient, error) {
 		conn.CloseNow()
 		return nil, fmt.Errorf("cannot authenticate with Home Assistant: %w", err)
 	}
-	debugf("Connection with Home Assistant established")
+	slog.Debug("connected to Home Assistant")
 	return &HAClient{conn: conn}, nil
 }
 
 func (c *HAClient) close() {
 	c.conn.Close(websocket.StatusNormalClosure, "")
-	debugf("Connection with Home Assistant closed")
+	slog.Debug("disconnected from Home Assistant")
 }
 
 // call sends a command and decodes its result, unless result is nil.
@@ -107,7 +108,7 @@ func (c *HAClient) saveCosts(ctx context.Context, m MeterConfig, stats []Statist
 }
 
 func (c *HAClient) saveStatistics(ctx context.Context, m MeterConfig, id, name, unit string, unitClass any, stats []Statistic) error {
-	return c.call(ctx, map[string]any{
+	err := c.call(ctx, map[string]any{
 		"type": "recorder/import_statistics",
 		"metadata": map[string]any{
 			"has_mean":            false, // replaced by mean_type since Home Assistant 2025.11
@@ -121,6 +122,10 @@ func (c *HAClient) saveStatistics(ctx context.Context, m MeterConfig, id, name, 
 		},
 		"stats": stats,
 	}, nil)
+	if err == nil {
+		m.log().Info("statistics saved", "id", id, "hours", len(stats))
+	}
+	return err
 }
 
 func (c *HAClient) hasStatistic(ctx context.Context, id string) (bool, error) {
@@ -165,7 +170,7 @@ func (c *HAClient) findLastStatistic(ctx context.Context, id string, now time.Ti
 		if days := result[id]; len(days) > 0 {
 			last := days[len(days)-1]
 			start := time.UnixMilli(int64(last.Start))
-			debugf("Last saved statistic date of %s is %s", id, start.Format(dayMonthYear))
+			slog.Debug("last statistic found", "id", id, "day", isoDate(start))
 			return &lastStatistic{Start: start, Sum: last.Sum}, nil
 		}
 	}

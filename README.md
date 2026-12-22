@@ -103,9 +103,12 @@ Cela supprime les statistiques du compteur, coûts compris. Pour les réimporter
 | `WS_URL`           | Websocket de Home Assistant, ex. `ws://192.168.1.10:8123/api/websocket`         |
 | `SUPERVISOR_TOKEN` | Jeton d'accès longue durée de Home Assistant                                    |
 | `TZ`               | Fuseau horaire du compteur, `Europe/Paris` par défaut dans l'image Docker       |
+| `LOG_LEVEL`        | Niveau des logs : `debug`, `info` (par défaut), `warn` ou `error`               |
 | `CONSO_API_URL`    | Autre adresse pour Conso API, pour les tests                                    |
 
 Pour lancer le programme sans Docker, les options `-options` et `-csv-dir` remplacent les chemins par défaut, `/data/options.json` et `/config`.
+
+Les logs ne montrent que les 4 derniers chiffres des PRM, pour pouvoir être partagés dans une issue.
 
 ## Différences avec ha-linky
 

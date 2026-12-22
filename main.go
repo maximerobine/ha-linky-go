@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"os"
 	"os/signal"
@@ -24,7 +25,7 @@ func main() {
 		return
 	}
 	if err != nil {
-		errorf("%v", err)
+		slog.Error("stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -38,7 +39,12 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 
-	debugf("HA Linky Go %s is starting", version)
+	logger, err := newLogger(os.Stderr, getenv("LOG_LEVEL"))
+	if err != nil {
+		return err
+	}
+	slog.SetDefault(logger)
+	slog.Info("ha-linky-go is starting", "version", version)
 	if tz := getenv("TZ"); tz != "" {
 		location, err := time.LoadLocation(tz)
 		if err != nil {
@@ -51,7 +57,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 	if len(meters) == 0 {
-		warnf("No meter with a PRM and a token in %s", *optionsPath)
+		slog.Warn("no meter with a PRM and a token", "file", *optionsPath)
 		return nil
 	}
 
@@ -77,7 +83,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 	if !app.hasMeterToSync() {
-		infof("Nothing to sync")
+		slog.Info("no meter to sync")
 		return nil
 	}
 	if err := app.syncAll(ctx); err != nil {
@@ -92,13 +98,13 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	for {
 		debug.FreeOSMemory() // nothing to do for hours, give the memory back
 		next := nextSync(time.Now(), offset)
-		infof("Next synchronization planned on %s", next.Format("02/01 at 15:04:05"))
+		slog.Info("next sync planned", "at", next)
 		if !sleepUntil(ctx, next) {
-			debugf("HA Linky Go stopped")
+			slog.Info("stopped")
 			return nil
 		}
 		if err := app.syncAll(ctx); err != nil {
-			errorf("%v", err)
+			slog.Error("sync failed", "error", err)
 		}
 	}
 }

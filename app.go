@@ -21,11 +21,11 @@ type App struct {
 // resetAll removes the statistics of the meters whose action is "reset".
 func (a *App) resetAll(ctx context.Context) error {
 	return a.forEach(ctx, "reset", func(ha *HAClient, m MeterConfig) error {
-		warnf("Removing all %s statistics for PRM %s", m.kind(), m.PRM)
+		m.log().Warn("removing all statistics")
 		if err := ha.clearStatistics(ctx, m.energyID(), m.costID()); err != nil {
 			return err
 		}
-		infof("Statistics removed successfully for PRM %s !", m.PRM)
+		m.log().Info("statistics removed")
 		return nil
 	})
 }
@@ -33,7 +33,7 @@ func (a *App) resetAll(ctx context.Context) error {
 // syncAll imports the history of new meters, and the missing data of the others.
 func (a *App) syncAll(ctx context.Context) error {
 	return a.forEach(ctx, "sync", func(ha *HAClient, m MeterConfig) error {
-		infof("[%s] Synchronizing %s data of PRM %s", a.now().Format("02/01 15:04"), m.kind(), m.PRM)
+		m.log().Info("sync started")
 		known, err := ha.hasStatistic(ctx, m.energyID())
 		if err != nil {
 			return err
@@ -75,7 +75,7 @@ func (a *App) forEach(ctx context.Context, action string, f func(*HAClient, Mete
 
 // importMeter imports the CSV history of a new meter, or else what the API has.
 func (a *App) importMeter(ctx context.Context, ha *HAClient, m MeterConfig) error {
-	infof("New PRM detected, historical %s data import is starting", m.kind())
+	m.log().Info("new meter, importing its history")
 	energy, err := readHistory(a.csvDir, m.PRM, m.Production)
 	if err != nil {
 		return err
@@ -86,7 +86,7 @@ func (a *App) importMeter(ctx context.Context, ha *HAClient, m MeterConfig) erro
 		}
 	}
 	if len(energy) == 0 {
-		warnf("No history found for PRM %s", m.PRM)
+		m.log().Warn("no history found")
 		return nil
 	}
 
@@ -106,13 +106,13 @@ func (a *App) syncMeter(ctx context.Context, ha *HAClient, m MeterConfig) error 
 		return err
 	}
 	if last == nil {
-		warnf("Data synchronization failed, no statistic found over the last year in Home Assistant")
+		m.log().Warn("cannot sync, no statistic found over the last year in Home Assistant")
 		return nil
 	}
 
 	// The data of a day is available the next morning.
 	if now := a.now(); !last.Start.Before(now.AddDate(0, 0, -2)) || now.Hour() < 6 {
-		debugf("Everything is up-to-date, nothing to synchronize")
+		m.log().Info("nothing to sync", "last_day", isoDate(last.Start))
 		return nil
 	}
 	energy, err := a.fetchEnergy(ctx, m, last.Start.AddDate(0, 0, 1))
@@ -168,11 +168,15 @@ func (a *App) costs(ctx context.Context, ha *HAClient, m MeterConfig, energy []D
 		}
 		prices, err := ha.entityPrices(ctx, c.EntityID, from, to)
 		if err != nil {
-			warnf("Failed to fetch history for entity %s: %v", c.EntityID, err)
+			m.log().Warn("cannot fetch the prices of an entity", "entity", c.EntityID, "error", err)
 		}
 		history[c.EntityID] = prices
 	}
-	return computeCosts(energy, m.Costs, history)
+	costs := computeCosts(energy, m.Costs, history)
+	if len(costs) == 0 {
+		m.log().Warn("no cost computed, no tariff or price matches", "points", len(energy), "tariffs", len(m.Costs))
+	}
+	return costs
 }
 
 // nextSync returns the first time after now that is offset after 6:00 or 9:00.

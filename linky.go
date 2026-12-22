@@ -103,10 +103,11 @@ func isHistoryLimit(err error) bool {
 // older data is daily. Failed requests are logged, and what could be retrieved
 // is returned.
 func (c *LinkyClient) energyData(ctx context.Context, firstDay time.Time) []DataPoint {
-	kind, loadCurve, daily := "consumption", "courbe_de_charge_consommation", "consommation_quotidienne"
+	loadCurve, daily := "courbe_de_charge_consommation", "consommation_quotidienne"
 	if c.production {
-		kind, loadCurve, daily = "production", "courbe_de_charge_production", "production_quotidienne"
+		loadCurve, daily = "courbe_de_charge_production", "production_quotidienne"
 	}
+	log := MeterConfig{PRM: c.prm, Production: c.production}.log()
 	today := startOfDay(c.now())
 
 	// period returns the given number of days before to, limited to firstDay.
@@ -122,9 +123,9 @@ func (c *LinkyClient) energyData(ctx context.Context, firstDay time.Time) []Data
 	from, limitReached := period(to, loadCurveDays)
 	points, err := c.fetch(ctx, loadCurve, from, to)
 	if err != nil {
-		warnf("Cannot fetch %s load curve from %s to %s: %v", kind, isoDate(from), isoDate(to), err)
+		log.Warn("cannot fetch load curve", "from", isoDate(from), "to", isoDate(to), "error", err)
 	} else {
-		debugf("Successfully retrieved %s load curve from %s to %s", kind, isoDate(from), isoDate(to))
+		log.Info("load curve retrieved", "from", isoDate(from), "to", isoDate(to), "points", len(points))
 		to = from
 	}
 
@@ -133,22 +134,19 @@ func (c *LinkyClient) energyData(ctx context.Context, firstDay time.Time) []Data
 		older, err := c.fetch(ctx, daily, from, to)
 		if err != nil {
 			if firstDay.IsZero() && isHistoryLimit(err) {
-				infof("All available %s data has been imported", kind)
+				log.Info("no older data available")
 			} else {
-				warnf("Cannot fetch daily %s data from %s to %s: %v", kind, isoDate(from), isoDate(to), err)
+				log.Warn("cannot fetch daily data", "from", isoDate(from), "to", isoDate(to), "error", err)
 			}
 			break
 		}
-		debugf("Successfully retrieved daily %s data from %s to %s", kind, isoDate(from), isoDate(to))
+		log.Info("daily data retrieved", "from", isoDate(from), "to", isoDate(to), "points", len(older))
 		points = append(older, points...)
 		to = from
 	}
 
 	if len(points) == 0 {
-		warnf("Data import returned nothing !")
-	} else {
-		infof("Data import returned %d data points from %s to %s", len(points),
-			points[0].Time.Format(dayMonthYear), points[len(points)-1].Time.Format(dayMonthYear))
+		log.Warn("the API returned no data")
 	}
 	return points
 }

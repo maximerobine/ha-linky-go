@@ -29,8 +29,6 @@ type EntityPrice struct {
 // EntityHistory holds past prices by entity ID, oldest first.
 type EntityHistory map[string][]EntityPrice
 
-const dayMonthYear = "02/01/2006"
-
 // computeCosts prices each point with the first matching tariff. Points
 // without a tariff or without a known price are left out.
 func computeCosts(energy []DataPoint, configs []CostConfig, history EntityHistory) []DataPoint {
@@ -46,13 +44,6 @@ func computeCosts(energy []DataPoint, configs []CostConfig, history EntityHistor
 		}
 		// €/kWh * Wh = m€, rounded before the conversion to €
 		costs = append(costs, DataPoint{Time: point.Time, Value: math.Round(price*point.Value) / 1000})
-	}
-
-	if len(costs) == 0 {
-		infof("No cost computed for the %d points. No matching cost configuration found (out of %d)", len(energy), len(configs))
-	} else {
-		infof("Successfully computed the cost of %d data points from %s to %s", len(costs),
-			costs[0].Time.Format(dayMonthYear), costs[len(costs)-1].Time.Format(dayMonthYear))
 	}
 	return costs
 }

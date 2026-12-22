@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,7 +22,7 @@ var historyFile = regexp.MustCompile(`historique_(conso|prod)_(\d+).*\.csv$`)
 func readHistory(dir, prm string, production bool) ([]DataPoint, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
-		debugf("Cannot find folder %s", dir)
+		slog.Debug("no CSV folder", "dir", dir)
 		return nil, nil
 	}
 	if err != nil {
@@ -39,12 +40,12 @@ func readHistory(dir, prm string, production bool) ([]DataPoint, error) {
 			return points, nil
 		}
 	}
-	debugf("No history file found for PRM %s in %s", prm, dir)
+	slog.Debug("no CSV file for this meter", "prm", prm, "dir", dir)
 	return nil, nil
 }
 
 func readHistoryFile(path string) ([]DataPoint, error) {
-	infof("Importing historical data from %s", path)
+	slog.Info("importing CSV file", "file", path)
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -95,8 +96,8 @@ func readHistoryFile(path string) ([]DataPoint, error) {
 	}
 
 	if len(points) > 0 {
-		infof("Found %d data points from %s to %s in CSV file", len(points),
-			points[0].Time.Format(dayMonthYear), points[len(points)-1].Time.Format(dayMonthYear))
+		slog.Info("CSV file read", "points", len(points),
+			"from", isoDate(points[0].Time), "to", isoDate(points[len(points)-1].Time))
 	}
 	return points, nil
 }
