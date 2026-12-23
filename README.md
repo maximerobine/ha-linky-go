@@ -11,8 +11,8 @@ C'est un portage non officiel en Go de [ha-linky](https://github.com/bokub/ha-li
 | Mémoire au repos (`docker stats`)  | 26 Mio   | 3,7 Mio     |
 | Image Docker                       | 273 Mo   | 7,5 Mo      |
 
-> [!WARNING]
-> Ce projet n'a pas encore de version stable. Il donne les mêmes résultats que ha-linky avec un vrai Home Assistant et des données simulées, mais il n'a pas encore été testé avec la vraie Conso API.
+> [!NOTE]
+> La synchronisation de la consommation est testée avec la vraie Conso API. Celle de la production ne l'est pour l'instant qu'avec des données simulées, avec les mêmes résultats que ha-linky.
 
 Si vous utilisez Home Assistant OS, préférez le projet d'origine : il s'installe comme une app (_add-on_), ce que ce portage ne propose pas. Merci de signaler les problèmes de ce portage ici, et non sur ha-linky.
 
@@ -57,7 +57,7 @@ Il vous faut :
 4. Indiquez l'adresse de Home Assistant dans `docker-compose.yml`, puis lancez :
 
    ```sh
-   docker compose up -d --build
+   docker compose up -d
    docker compose logs -f
    ```
 
